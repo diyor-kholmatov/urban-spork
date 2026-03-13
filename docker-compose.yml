@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: finance_mvp_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finance_mvp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d finance_mvp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: finance_mvp_backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: development
+      API_PORT: 8000
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/finance_mvp
+      BOT_TOKEN: local-dev-token
+      BOT_WEBHOOK_SECRET: local-dev-secret
+      BOT_WEBHOOK_BASE_URL: http://localhost:8000
+      DEFAULT_TIMEZONE: Asia/Tashkent
+      DEFAULT_CURRENCY: UZS
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  miniapp:
+    build:
+      context: ./miniapp
+      dockerfile: Dockerfile
+    container_name: finance_mvp_miniapp
+    restart: unless-stopped
+    environment:
+      VITE_API_BASE: http://localhost:8000/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
